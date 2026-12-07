@@ -2,7 +2,7 @@
 
 IBIS, the **Individual Birding Impact Score**, is a marginal-contribution index for collective birding events such as eBird Global Big Day.
 
-For a given day or period, IBIS measures how many taxa would be absent from the collective eBird list if a given observer's records were removed.
+For a given day or period, IBIS measures an observer's contribution to the collective eBird list, accounting for shared checklists. It counts taxa reported by the observer that were not reported by any other independent birding unit.
 
 In words:
 
@@ -15,34 +15,34 @@ The index is intended to highlight complementary birding effort: observers who a
 Shared eBird checklists require special treatment. Several observers may be part of the same group, but not every observer necessarily reports every taxon.
 
 IBIS therefore uses two steps:
-  
-  1. A shared checklist group is treated as one independent **birding unit** when deciding whether a taxon was unique.
+
+1. A shared checklist group (`GROUP IDENTIFIER`) is treated as one independent **birding unit** when deciding whether a taxon was unique. Records without a group identifier are assigned to the individual observer (`OBSERVER ID`).
 2. Credit is assigned only to the individual observers who personally reported that taxon.
 
-Thus, if a shared group is the only birding unit to report a species, only the observers in that group who actually reported the species receive IBIS credit for it.
+Thus, if a shared group is the only birding unit to report a species, only the observers in that group who actually reported the species receive IBIS credit for it. More than one observer can receive credit for the same species. Consequently, the sum of individual IBIS scores need not equal the number of distinct taxa reported by only one birding unit.
 
 ## Example output
 
 To illustrate the output of the function, this repository includes example CSV files in the `examples` folder.
 
-The file `ibis_positive_IL_May2026.csv` shows observer-level IBIS results for Israel Global Big Day May 2026, including only observers with positive IBIS. 
+The file `ibis_positive_IL_May2026.csv` shows observer-level IBIS results for Israel Global Big Day May 2026, including only observers with positive IBIS.
 
 This file is one of the outputs of `calculate_ibis()`. The original eBird data files are not included in this repository.
 
 ## Installation
 
-This repository currently provides an R function rather than a full R package.
+This repository provides the R function `calculate_ibis()` for calculating observer-level IBIS from eBird Basic Dataset (EBD) records, rather than a full R package.
 
 Clone or download the repository, then source the function:
-  
-  ```r
+
+```r
 source("R/calculate_ibis.R")
 ```
 
 Required R packages:
-  
-  ```r
-install.packages(c("readr", "dplyr", "tidyr", "stringr"))
+
+```r
+install.packages(c("readr", "dplyr", "tidyr"))
 ```
 
 ## Basic use
@@ -50,8 +50,9 @@ install.packages(c("readr", "dplyr", "tidyr", "stringr"))
 ```r
 library(readr)
 library(dplyr)
+library(tidyr)
 
-source("calculate_ibis.R")
+source("R/calculate_ibis.R")
 
 ebd <- read_tsv(
   "path/to/ebd_file.txt",
@@ -68,16 +69,18 @@ ibis_results$ibis_by_observer
 ibis_results$observer_marginal_taxa
 ```
 
+Replace the example date with the date of interest. A vector of dates can also be supplied; use `date = NULL` to analyze all dates in the input data.
+
 For large eBird files, it is recommended to filter the file before reading it fully into R. The [`auk`](https://cornelllabofornithology.github.io/auk/) package is designed for this purpose and can filter large eBird Basic Dataset files by date before import.
 
-For example:
+For example (install `auk` first if needed):
 
 ```r
 library(auk)
 library(readr)
 
 ebd_file <- "path/to/ebd_file.txt"
-filtered_file <- "ebd_global_big_day.txt"
+filtered_file <- "ebd_selected_date.txt"
 
 auk_ebd(ebd_file) %>%
   auk_date(date = "2026-04-09") %>%
@@ -96,11 +99,12 @@ ibis_results <- calculate_ibis(
 ```
 
 Here `date = NULL` is used in `calculate_ibis()` because the file has already been filtered to the desired date by `auk`.
+
 ## Output
 
 The function returns a list with four objects:
-  
-  * `ibis_by_observer`: one row per observer, including the IBIS score and the list of marginal taxa.
+
+* `ibis_by_observer`: one row per observer, including the IBIS score and the list of marginal taxa.
 * `observer_marginal_taxa`: long-format table of observer-taxon marginal contributions.
 * `filtered_ebd`: the eBird records used after filtering.
 * `unique_taxa_by_unit`: taxa that were reported by only one independent birding unit.
@@ -108,14 +112,14 @@ The function returns a list with four objects:
 ## Choosing the taxon column
 
 By default, IBIS uses eBird common names:
-  
-  ```r
+
+```r
 taxon_var = "COMMON NAME"
 ```
 
 To use scientific names instead:
-  
-  ```r
+
+```r
 ibis_results <- calculate_ibis(
   ebd = ebd,
   date = "2026-04-09",
@@ -123,15 +127,34 @@ ibis_results <- calculate_ibis(
 )
 ```
 
-By default, the function keeps only records with:
-  
-  ```r
-CATEGORY == "species"
+## Taxonomic categories
+
+By default (`species_only = TRUE`), IBIS is calculated at the species level. The function retains records in the following eBird taxonomic categories:
+
+| `CATEGORY` | Treatment |
+|---|---|
+| `species` | Included |
+| `issf` (identifiable subspecific form) | Included as the parent species |
+| `intergrade` (cross between subspecies of the same species) | Included as the parent species |
+| `form` | Excluded |
+| `domestic` | Excluded |
+| `hybrid` | Excluded |
+| `slash` | Excluded |
+| `spuh` | Excluded |
+
+The category filter is:
+
+```r
+CATEGORY %in% c("species", "issf", "intergrade")
 ```
 
-To include all eBird taxon categories, use:
-  
-  ```r
+The function assumes that `COMMON NAME` and `SCIENTIFIC NAME` contain the parent species names for `issf` and `intergrade` records, as in the EBD data used to develop the function. Records with the same taxon identifier are treated as the same species, regardless of whether they were reported at the species or subspecies level. This avoids both overlooking subspecific records and counting subspecies as separate species. If the input data use subspecies-specific names, these should first be mapped to their parent species.
+
+All `form` and `domestic` records are excluded by default, even if some would qualify for inclusion in official eBird species counts. Consequently, the number of species used for IBIS may differ from the official eBird species count.
+
+To disable filtering by taxonomic category, use:
+
+```r
 ibis_results <- calculate_ibis(
   ebd = ebd,
   date = "2026-04-09",
@@ -139,17 +162,19 @@ ibis_results <- calculate_ibis(
 )
 ```
 
+With `species_only = FALSE`, no filtering by `CATEGORY` is applied. In both modes, taxa are identified by `taxon_var`: records sharing the same identifier are treated as the same taxon, irrespective of their category. Thus, disabling the category filter does not necessarily count subspecies separately. The exotic-code filter still applies independently.
+
 ## Choosing states or regions
 
 By default, all regions in the input data are used:
-  
-  ```r
+
+```r
 region = "all"
 ```
 
 To restrict the analysis to one state or region:
-  
-  ```r
+
+```r
 ibis_results <- calculate_ibis(
   ebd = ebd,
   date = "2026-04-09",
@@ -159,8 +184,8 @@ ibis_results <- calculate_ibis(
 ```
 
 To use several states or regions:
-  
-  ```r
+
+```r
 ibis_results <- calculate_ibis(
   ebd = ebd,
   date = "2026-04-09",
@@ -170,8 +195,8 @@ ibis_results <- calculate_ibis(
 ```
 
 The appropriate region column may vary by eBird file. Use:
-  
-  ```r
+
+```r
 names(ebd)
 ```
 
@@ -184,8 +209,8 @@ The function is designed to work on any already-filtered eBird data frame. This 
 eBird files include variables that can be used to filter observations before calculating IBIS, including regional identifiers, hotspot/locality identifiers, longitude, and latitude.
 
 For example, to analyze one hotspot:
-  
-  ```r
+
+```r
 hotspot_ebd <- ebd %>%
   filter(`LOCALITY ID` == "L62761474")
 
@@ -196,8 +221,8 @@ ibis_results <- calculate_ibis(
 
 
 To analyze a self-selected geographic area, filter by longitude and latitude before running the function:
-  
-  ```r
+
+```r
 area_ebd <- ebd %>%
   filter(
     LONGITUDE >= 34.7,
@@ -231,3 +256,6 @@ The default setting is Native + Naturalized:
 
 ```r
 exotic_codes = c("", "N")
+```
+
+To include provisional taxa as well, use `exotic_codes = c("", "N", "P")`. To disable filtering by exotic code entirely, use `exotic_codes = NULL`.
