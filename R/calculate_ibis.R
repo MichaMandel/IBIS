@@ -14,8 +14,15 @@
 #'   `region_var`.
 #' @param region_var eBird column used for state/region filtering.
 #'   Default is "STATE".
-#' @param species_only Logical. If TRUE, keeps only records with
-#'   CATEGORY == "species". Default is TRUE.
+#' @param species_only Logical. If TRUE, retains records with
+#'   CATEGORY equal to "species", "issf", or "intergrade".
+#'   Records classified as "form", "domestic", "hybrid",
+#'   "slash", or "spuh" are excluded.
+#'   If FALSE, no filtering by CATEGORY is applied.
+#'   In both cases, taxa are identified by taxon_var, so
+#'   records sharing the same taxon identifier are treated
+#'   as the same taxon, regardless of their CATEGORY.
+#'   Default is TRUE.
 #' @param exotic_codes Character vector of eBird exotic codes to include.
 #'   Default is c("", "N"), which keeps native taxa and naturalized taxa.
 #'   In eBird, blank or missing EXOTIC CODE values indicate native taxa,
@@ -35,6 +42,12 @@
 #' @importFrom tidyr replace_na
 #'
 #' @export
+#' 
+#' 
+
+library(dplyr)
+library(tidyr)
+
 calculate_ibis <- function(
     ebd,
     date = NULL,
@@ -87,7 +100,7 @@ calculate_ibis <- function(
   
   if (species_only) {
     filtered_ebd <- filtered_ebd %>%
-      filter(CATEGORY == "species")
+      filter(CATEGORY %in% c("species", "issf", "intergrade"))
   }
   
   if (!is.null(exotic_codes)) {
