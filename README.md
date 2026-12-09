@@ -262,4 +262,5 @@ exotic_codes = c("", "N")
 
 To include provisional taxa as well, use `exotic_codes = c("", "N", "P")`. To disable filtering by exotic code entirely, use `exotic_codes = NULL`.
 
-`NOTE`: The total number of species used in the IBIS calculation may differ from the official eBird species count because of differences in taxonomic and exotic-status filtering, the exclusion of sensitive species from publicly available EBD data, and updates to observations after the EBD release.
+## `NOTE`: 
+The total number of species used in the IBIS calculation may differ from the official eBird species count because of differences in taxonomic and exotic-status filtering, the exclusion of sensitive species from publicly available EBD data, and updates to observations after the EBD release.
