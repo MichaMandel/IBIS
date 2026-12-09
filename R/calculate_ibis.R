@@ -14,14 +14,14 @@
 #'   `region_var`.
 #' @param region_var eBird column used for state/region filtering.
 #'   Default is "STATE".
-#' @param species_only Logical. If TRUE, retains records with
-#'   CATEGORY equal to "species", "issf", or "intergrade".
-#'   Records classified as "form", "domestic", "hybrid",
-#'   "slash", or "spuh" are excluded.
+#' @param species_only Logical. If TRUE, retains records classified
+#'   as species, identifiable subspecific forms (issf), or intergrades.
+#'   Domestic records of Rock Pigeon and Muscovy Duck are also retained,
+#'   subject to the exotic-code filter.
+#'   All other domestic records, forms, hybrids, slash taxa, and
+#'   spuh taxa are excluded.
+#'   Assumes that subspecific records use the parent species names.
 #'   If FALSE, no filtering by CATEGORY is applied.
-#'   In both cases, taxa are identified by taxon_var, so
-#'   records sharing the same taxon identifier are treated
-#'   as the same taxon, regardless of their CATEGORY.
 #'   Default is TRUE.
 #' @param exotic_codes Character vector of eBird exotic codes to include.
 #'   Default is c("", "N"), which keeps native taxa and naturalized taxa.
@@ -65,6 +65,10 @@ calculate_ibis <- function(
     taxon_var
   )
   
+  if (species_only) {
+    required_cols <- unique(c(required_cols, "SCIENTIFIC NAME"))
+  }
+  
   if (!is.null(exotic_codes)) {
     required_cols <- c(required_cols, "EXOTIC CODE")
   }
@@ -100,7 +104,14 @@ calculate_ibis <- function(
   
   if (species_only) {
     filtered_ebd <- filtered_ebd %>%
-      filter(CATEGORY %in% c("species", "issf", "intergrade"))
+      filter(
+        CATEGORY %in% c("species", "issf", "intergrade") |
+          (CATEGORY == "domestic" &
+             `SCIENTIFIC NAME` %in% c(
+               "Columba livia",
+               "Cairina moschata"
+             ))
+      )
   }
   
   if (!is.null(exotic_codes)) {
