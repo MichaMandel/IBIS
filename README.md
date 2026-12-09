@@ -131,16 +131,18 @@ ibis_results <- calculate_ibis(
 
 By default (`species_only = TRUE`), IBIS is calculated at the species level. The function retains records in the following eBird taxonomic categories:
 
-| `CATEGORY` | Treatment |
+| Category | Default treatment |
 |---|---|
 | `species` | Included |
-| `issf` (identifiable subspecific form) | Included as the parent species |
-| `intergrade` (cross between subspecies of the same species) | Included as the parent species |
+| `issf` | Included as parent species |
+| `intergrade` | Included as parent species |
+| `domestic` | Excluded, except for Rock Pigeon and Muscovy Duck |
 | `form` | Excluded |
-| `domestic` | Excluded |
 | `hybrid` | Excluded |
 | `slash` | Excluded |
 | `spuh` | Excluded |
+
+Domestic records of Rock Pigeon and Muscovy Duck are included, subject to the exotic-code filter. This follows eBird's treatment of established feral populations of these two species. All other domestic taxa are excluded by default.
 
 The category filter is:
 
@@ -259,3 +261,5 @@ exotic_codes = c("", "N")
 ```
 
 To include provisional taxa as well, use `exotic_codes = c("", "N", "P")`. To disable filtering by exotic code entirely, use `exotic_codes = NULL`.
+
+`NOTE`: The total number of species used in the IBIS calculation may differ from the official eBird species count because of differences in taxonomic and exotic-status filtering, the exclusion of sensitive species from publicly available EBD data, and updates to observations after the EBD release.
